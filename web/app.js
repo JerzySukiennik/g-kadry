@@ -20,6 +20,7 @@ const S = {
 
 let actx = null, master = null, herAnalyser = null, micAnalyser = null, herBuf = null, micBuf = null;
 let voiceQueue = Promise.resolve(), currentSource = null, frame = 0, capTimers = [];
+const face = { video: null, ctx: null, freq: null, shape: 0, prev: 0, switchedAt: 0, env: 0, peak: 0.05, dirty: true, settled: false, ready: false };
 
 function setPhase(phase) {
   S.phase = phase;
@@ -114,6 +115,7 @@ function setupAudio() {
     herAnalyser.fftSize = 512;
     herAnalyser.connect(master);
     herBuf = new Uint8Array(herAnalyser.fftSize);
+    face.freq = new Uint8Array(herAnalyser.frequencyBinCount);
   }
   actx.resume();
   if (S.stream && S.stream.getAudioTracks().length && !micAnalyser) {
@@ -134,16 +136,69 @@ function level(analyser, buf) {
   return Math.sqrt(sum / buf.length);
 }
 
+function mouthShape(amp) {
+  face.env = amp > face.env ? amp : face.env * 0.72 + amp * 0.28;
+  face.peak = Math.max(face.peak * 0.9995, face.env, 0.05);
+  if (face.env < 0.01) return 0;
+  const r = face.env / face.peak;
+  if (r < 0.14) return 0;
+  if (r < 0.36) return 1;
+  herAnalyser.getByteFrequencyData(face.freq);
+  const hz = actx.sampleRate / herAnalyser.fftSize;
+  let num = 0, den = 0;
+  for (let i = 2; i * hz < 4200; i++) { num += face.freq[i] * i * hz; den += face.freq[i]; }
+  const centroid = den ? num / den : 1200;
+  if (centroid < 640) return 4;
+  if (centroid > 2250) return 5;
+  return r < 0.68 ? 2 : 3;
+}
+
+function drawFace(now, amp) {
+  const v = face.video;
+  if (!v || v.readyState < 2 || !v.videoWidth) return;
+  const want = mouthShape(amp);
+  if (want !== face.shape && now - face.switchedAt > 75) {
+    face.prev = face.shape;
+    face.shape = want;
+    face.switchedAt = now;
+    face.dirty = true;
+  }
+  const blend = Math.min(1, (now - face.switchedAt) / 60);
+  if (!face.dirty && blend >= 1 && face.settled) return;
+  const tw = v.videoWidth / 3, th = v.videoHeight / 2;
+  const cv = face.ctx.canvas;
+  if (cv.width !== tw || cv.height !== th) { cv.width = tw; cv.height = th; }
+  const paint = (shape, alpha) => {
+    face.ctx.globalAlpha = alpha;
+    face.ctx.drawImage(v, (shape % 3) * tw, Math.floor(shape / 3) * th, tw, th, 0, 0, tw, th);
+  };
+  if (blend < 1) { paint(face.prev, 1); paint(face.shape, blend); } else paint(face.shape, 1);
+  face.settled = blend >= 1;
+  face.dirty = false;
+  if (!face.ready) { face.ready = true; $('herVideo').classList.add('ready'); }
+}
+
+function watchFrames() {
+  const v = face.video;
+  if (v.requestVideoFrameCallback) {
+    const onFrame = () => { face.dirty = true; v.requestVideoFrameCallback(onFrame); };
+    v.requestVideoFrameCallback(onFrame);
+  } else {
+    setInterval(() => { face.dirty = true; }, 40);
+  }
+}
+
 function tick() {
   if (S.phase === 'lobby') { frame = 0; return; }
   const now = performance.now();
-  if (herAnalyser && level(herAnalyser, herBuf) > 0.012) S.lastLoud = now;
+  const amp = herAnalyser ? level(herAnalyser, herBuf) : 0;
+  if (amp > 0.012) S.lastLoud = now;
   const talking = now - S.lastLoud < 240;
   if (talking !== S.herTalking) {
     S.herTalking = talking;
     $('tileHer').classList.toggle('speaking', talking);
-    $('herVideo').classList.toggle('talk', talking);
   }
+  drawFace(now, amp);
   if (S.listening && micAnalyser) {
     const l = Math.min(1, level(micAnalyser, micBuf) * 7);
     const bars = $('waves').children;
@@ -392,7 +447,10 @@ function setTyping(on) {
   S.typing = on;
   document.body.classList.toggle('typing', on);
   $('btnType').classList.toggle('on', on);
-  if (on) setTimeout(() => $('typed').focus(), 60);
+  if (on) {
+    document.body.classList.remove('idle');
+    setTimeout(() => $('typed').focus(), 60);
+  }
 }
 
 function elapsed() {
@@ -465,7 +523,7 @@ async function join() {
   caption('', '');
   setTyping(false);
   setPhase('call');
-  for (const v of document.querySelectorAll('#herVideo video')) v.play().catch(() => { });
+  face.video.play().catch(() => { });
   if (!frame) frame = requestAnimationFrame(tick);
   const gen = S.gen;
   await sleep(1300);
@@ -481,6 +539,7 @@ function leave() {
   setTyping(false);
   caption('', '');
   setPhase('lobby');
+  face.video.pause();
 }
 
 function wake() {
@@ -490,6 +549,9 @@ function wake() {
 }
 
 function init() {
+  face.video = $('herSrc');
+  face.ctx = $('herCanvas').getContext('2d');
+  watchFrames();
   setSkin(S.skin);
   markSeg('formSeg', S.form);
   markSeg('limitSeg', S.limit);
