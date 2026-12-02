@@ -1,0 +1,9 @@
+.env
+.venv/
+weights/
+voices/
+data/*.bin
+Niepotrzebne/
+__pycache__/
+*.pyc
+.DS_Store

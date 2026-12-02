@@ -1,0 +1,146 @@
+<!doctype html>
+<!-- G-Kadry: fake video call with Pani Grazyna, the HR clerk of Gzowo Labs. -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rozmowa kwalifikacyjna · Gzowo Labs</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-skin="a" data-phase="lobby">
+
+<section class="lobby" id="lobby">
+  <div class="lobby-card">
+    <div class="lobby-preview">
+      <video id="lobbyCam" autoplay muted playsinline></video>
+      <div class="cam-off" id="lobbyCamOff"><span>Kamera wyłączona</span></div>
+      <div class="lobby-name">Ty</div>
+    </div>
+    <div class="lobby-form">
+      <p class="eyebrow">Dział Kadr · Gzowo Labs</p>
+      <h1>Rozmowa kwalifikacyjna</h1>
+      <p class="lead">Po drugiej stronie czeka Pani Grażyna z kadr. Mów do mikrofonu, ona odpowiada na głos.</p>
+
+      <label class="field">
+        <span>Stanowisko</span>
+        <div class="field-row">
+          <select id="position"></select>
+          <button class="ghost" id="shuffle" type="button" title="Losuj stanowisko">Losuj</button>
+        </div>
+      </label>
+
+      <div class="field">
+        <span>Jak ma się zwracać</span>
+        <div class="seg" id="formSeg">
+          <button type="button" data-v="Pan">Pan</button>
+          <button type="button" data-v="Pani">Pani</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span>Długość rozmowy</span>
+        <div class="seg" id="limitSeg">
+          <button type="button" data-v="3">Krótka</button>
+          <button type="button" data-v="5">Zwykła</button>
+          <button type="button" data-v="7">Długa</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span>Wygląd rozmowy</span>
+        <div class="seg" id="skinSeg">
+          <button type="button" data-v="a">Biuro</button>
+          <button type="button" data-v="b">Na żywo</button>
+          <button type="button" data-v="c">Rolka 9:16</button>
+        </div>
+      </div>
+
+      <div class="field" id="voiceField" hidden>
+        <span>Głos Pani Grażyny</span>
+        <div class="seg" id="voiceSeg">
+          <button type="button" data-v="gemini">Naturalny</button>
+          <button type="button" data-v="piper">Szybki</button>
+        </div>
+      </div>
+
+      <button class="join" id="join" type="button" disabled>Ładuję model…</button>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+</section>
+
+<section class="call" id="call">
+  <header class="topbar">
+    <div class="topbar-title"><span class="dot"></span><span id="callTitle">Rozmowa kwalifikacyjna · Gzowo Labs</span></div>
+    <div class="timer" id="timer">00:00</div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="tile tile-her" id="tileHer">
+      <div class="her-video" id="herVideo">
+        <video class="v-idle" src="assets/grazyna-idle.mp4" poster="assets/grazyna.jpg" muted loop playsinline preload="auto"></video>
+        <video class="v-talk" src="assets/grazyna-talk.mp4" muted loop playsinline preload="auto"></video>
+      </div>
+      <div class="connecting" id="connecting"><div class="ring"></div><p>Łączenie z kadrami…</p></div>
+      <div class="left-call" id="leftCall"><div class="initials">PG</div><p>Pani Grażyna opuściła spotkanie</p></div>
+      <div class="tile-label"><span class="speak-dot" id="herDot"></span>Pani Grażyna · Kadry Gzowo Labs</div>
+    </div>
+
+    <div class="tile tile-me" id="tileMe">
+      <video id="cam" autoplay muted playsinline></video>
+      <div class="cam-off" id="camOff"><div class="initials">TY</div></div>
+      <div class="waves" id="waves"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="tile-label" id="meLabel">Ty</div>
+    </div>
+  </main>
+
+  <div class="captions" id="captions"><span class="cap-who" id="capWho"></span><p id="capText"></p></div>
+
+  <form class="typebox" id="typebox" autocomplete="off">
+    <input id="typed" type="text" placeholder="Napisz odpowiedź i naciśnij Enter" maxlength="300">
+    <button type="submit">Wyślij</button>
+  </form>
+
+  <footer class="controls" id="controls">
+    <button class="ctl" id="btnMic" type="button" title="Mikrofon">
+      <svg viewBox="0 0 24 24"><path d="M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3z"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/><path class="slash" d="M4 4l16 16"/></svg>
+      <span>Mikrofon</span>
+    </button>
+    <button class="ctl" id="btnType" type="button" title="Odpowiedz z klawiatury">
+      <svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7.5 14h9"/></svg>
+      <span>Klawiatura</span>
+    </button>
+    <button class="ctl" id="btnCap" type="button" title="Napisy">
+      <svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M10.5 10.2a2.2 2.2 0 1 0 0 3.6M17 10.2a2.2 2.2 0 1 0 0 3.6"/></svg>
+      <span>Napisy</span>
+    </button>
+    <button class="ctl leave" id="btnLeave" type="button" title="Opuść rozmowę">
+      <svg viewBox="0 0 24 24"><path d="M3.5 14.5c5-4.6 12-4.6 17 0l-2.2 2.4-3.1-1.6v-2.2a9 9 0 0 0-6.4 0v2.2l-3.1 1.6z"/></svg>
+      <span>Opuść</span>
+    </button>
+  </footer>
+</section>
+
+<section class="protocol-wrap" id="protocolWrap">
+  <div class="protocol" id="protocol">
+    <p class="p-head">Dział Kadr · Gzowo Labs · Ośrodek Gzowo 34</p>
+    <h2>Protokół z rozmowy kwalifikacyjnej</h2>
+    <dl>
+      <div><dt>Stanowisko</dt><dd id="pPosition"></dd></div>
+      <div><dt>Czas rozmowy</dt><dd id="pTime"></dd></div>
+      <div><dt>Odpowiedzi kandydata</dt><dd id="pAnswers"></dd></div>
+    </dl>
+    <div class="p-score"><span id="pScore"></span><small id="pScoreOf">na 10</small></div>
+    <p class="p-reason" id="pReason"></p>
+    <div class="p-sign"><span>Grażyna</span><small>podpis kadrowej</small></div>
+    <div class="p-stamp" id="pStamp"></div>
+  </div>
+  <div class="protocol-actions">
+    <button class="join" id="again" type="button">Zadzwoń jeszcze raz</button>
+    <button class="ghost" id="toLobby" type="button">Zmień stanowisko</button>
+  </div>
+</section>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
