@@ -49,7 +49,12 @@ def sh(cmd, check=False):
 
 def portraits():
     import torch
-    from diffusers import StableDiffusionXLPipeline
+    try:
+        from diffusers import StableDiffusionXLPipeline
+    except Exception as err:
+        print(f"diffusers missing ({type(err).__name__}), installing", flush=True)
+        sh(f"{sys.executable} -m pip install -q diffusers transformers accelerate safetensors", check=True)
+        from diffusers import StableDiffusionXLPipeline
     repo = "SG161222/RealVisXL_V5.0"
     try:
         pipe = StableDiffusionXLPipeline.from_pretrained(repo, torch_dtype=torch.float16, variant="fp16")
@@ -71,7 +76,9 @@ def setup():
     sh(f"git clone --depth 1 https://github.com/KwaiVGI/LivePortrait {LP}", check=True)
     os.chdir(LP)
     sh(f"{sys.executable} -m pip install -q tyro pykalman onnxruntime-gpu onnx imageio imageio-ffmpeg lmdb ffmpeg-python rich")
-    sh("huggingface-cli download KwaiVGI/LivePortrait --local-dir pretrained_weights --exclude '*.git*' 'README.md' 'docs'", check=True)
+    from huggingface_hub import snapshot_download
+    snapshot_download("KwaiVGI/LivePortrait", local_dir="pretrained_weights", ignore_patterns=["*.git*", "README.md", "docs/*"])
+    sh("ls pretrained_weights pretrained_weights/liveportrait pretrained_weights/insightface/models/buffalo_l")
     sh(f"{sys.executable} -c \"import numpy, torch, onnxruntime; print(numpy.__version__, torch.__version__, onnxruntime.__version__, onnxruntime.get_available_providers())\"")
     sys.path.insert(0, LP)
     try:
